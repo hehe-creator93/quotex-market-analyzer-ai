@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 
 let accessToken = "";
 let sending = false;
+let currentPreviewJobId = null;
 
 const loginBox = document.createElement("div");
 loginBox.style.cssText =
