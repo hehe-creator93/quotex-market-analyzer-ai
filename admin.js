@@ -227,6 +227,7 @@ function updateCharacterCount() {
 
 messageInput.addEventListener("input", () => {
   updateCharacterCount();
+  currentPreviewJobId = null;
 
   previewBox.style.display = "none";
   confirmCheckbox.checked = false;
