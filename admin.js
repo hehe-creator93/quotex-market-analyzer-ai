@@ -260,6 +260,7 @@ previewButton.addEventListener("click", async () => {
   }
 
   previewButton.disabled = true;
+  currentPreviewJobId = null;
   sendButton.disabled = true;
   confirmCheckbox.checked = false;
   previewBox.style.display = "none";
@@ -288,7 +289,7 @@ previewButton.addEventListener("click", async () => {
       );
     }
 
-    previewText.textContent = message;
+    if (!data.job_id) {   throw new Error("Preview job ID was not returned."); }  currentPreviewJobId = data.job_id; previewText.textContent = message;
     previewBox.style.display = "block";
 
     broadcastStatus.textContent =
@@ -320,25 +321,16 @@ confirmCheckbox.addEventListener("change", () => {
 
 /* SEND TEST MESSAGE ONLY */
 
+
 sendButton.addEventListener("click", async () => {
-  if (sending || !confirmCheckbox.checked) return;
-
-  const message = messageInput.value.trim();
-
-  if (!accessToken || !message) {
+  if (sending || !confirmCheckbox.checked || !currentPreviewJobId) {
     broadcastStatus.textContent =
-      "Please log in and enter a message.";
-
-    return;
-  }
-
-  if (message.length > 4096) {
-    broadcastStatus.textContent = "Message is too long.";
+      "Please create a fresh preview and confirm it first.";
     return;
   }
 
   const confirmed = window.confirm(
-    "Send a TEST message only to your configured Telegram test account?\n\nNo visitors will receive this message."
+    "WARNING: Send this message to ALL visitors in the saved preview?\n\nThis action cannot be undone."
   );
 
   if (!confirmed) return;
@@ -347,9 +339,10 @@ sendButton.addEventListener("click", async () => {
   sendButton.disabled = true;
   previewButton.disabled = true;
   messageInput.disabled = true;
+  confirmCheckbox.disabled = true;
 
   broadcastStatus.textContent =
-    "Sending test message to the configured test account...";
+    "Sending broadcast to saved preview recipients. Please wait...";
 
   try {
     const response = await fetch(BROADCAST_FUNCTION, {
@@ -360,37 +353,44 @@ sendButton.addEventListener("click", async () => {
         apikey: SUPABASE_ANON_KEY
       },
       body: JSON.stringify({
-        message,
-        mode: "test"
+        mode: "send",
+        job_id: currentPreviewJobId
       })
     });
 
     const data = await readResponse(response);
 
     if (!response.ok || !data.ok) {
-      throw new Error(
-        data.error || "Test message failed"
-      );
+      throw new Error(data.error || "Broadcast failed");
     }
 
     broadcastStatus.textContent =
-      "Success! The test message was delivered to the configured Telegram test account.";
+      `Broadcast processing completed.\n` +
+      `Total: ${data.total}\n` +
+      `Sent: ${data.sent}\n` +
+      `Failed: ${data.failed}`;
 
-    previewBox.style.display = "none";
+    currentPreviewJobId = null;
     confirmCheckbox.checked = false;
+    previewBox.style.display = "none";
 
   } catch (error) {
     broadcastStatus.textContent =
-      `Test failed: ${error.message || "Unknown error"}.\n` +
-      "Check the Supabase admin_broadcast function logs before trying again.";
+      `Broadcast result: ${error.message || "Unknown error"}.\n` +
+      "Check Supabase broadcast_jobs and broadcast_recipients before attempting another broadcast. Do not retry blindly.";
+
+    currentPreviewJobId = null;
+    confirmCheckbox.checked = false;
 
   } finally {
     sending = false;
     messageInput.disabled = false;
     previewButton.disabled = false;
-    sendButton.disabled = !confirmCheckbox.checked;
+    confirmCheckbox.disabled = false;
+    sendButton.disabled = true;
   }
 });
+
 
 /* INITIALIZE */
 
